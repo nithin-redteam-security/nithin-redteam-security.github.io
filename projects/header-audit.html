@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HeaderAudit CLI — Live HTTP Security Header Auditor</title>
+<style>
+  :root{--bg:#0B1324;--panel:#16223D;--line:rgba(160,190,255,.2);--text:#E8EEF9;--mute:#93A2BF;--ok:#7CD6FF;--warn:#FFB13B;--bad:#FF6B6B}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:400 1rem/1.6 system-ui,-apple-system,sans-serif;padding:clamp(20px,4vw,48px)}
+  .wrap{width:min(920px,100%);margin:auto;display:grid;gap:1.5rem}
+  a{color:var(--ok)}
+  .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;border-bottom:1px solid var(--line);padding-bottom:1rem}
+  h1{margin:0;font-size:clamp(1.6rem,3vw,2.2rem)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:1.4rem;display:grid;gap:1rem}
+  .row{display:flex;flex-wrap:wrap;gap:.75rem}
+  input,textarea{width:100%;background:#0E1930;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:.75rem 1rem;font:400 .92rem ui-monospace,Consolas,monospace}
+  textarea{min-height:140px;resize:vertical}
+  button{background:var(--warn);color:#1A1100;border:0;border-radius:999px;padding:.75rem 1.4rem;font:600 .95rem system-ui;cursor:pointer}
+  button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .res{display:grid;gap:.5rem;font:400 .9rem ui-monospace,Consolas,monospace}
+  .ok{color:var(--ok)} .missing{color:var(--bad)} .warn{color:var(--warn)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <a href="../index.html#work">&larr; Back to Portfolio</a>
+      <h1>HeaderAudit CLI (Live)</h1>
+    </div>
+    <a href="header-audit.js" target="_blank" rel="noopener">View Node.js CLI Source (.js) &rarr;</a>
+  </div>
+
+  <div class="card">
+    <label for="url"><strong>1. Live Fetch (CORS-enabled / same-origin URLs)</strong></label>
+    <div class="row">
+      <input id="url" type="url" value="http://localhost:8090/" style="flex:1;min-width:220px">
+      <button id="scan-btn" type="button">Audit URL</button>
+    </div>
+    <label for="raw"><strong>2. Or paste raw HTTP headers (from <code>curl -I https://target.com</code>)</strong></label>
+    <textarea id="raw" placeholder="HTTP/2 200&#10;server: nginx/1.18.0&#10;strict-transport-security: max-age=31536000&#10;x-content-type-options: nosniff"></textarea>
+    <div class="row">
+      <button id="parse-btn" type="button">Audit Pasted Headers</button>
+      <button id="sample-btn" class="ghost" type="button">Load Sample Headers</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>Audit Report</strong>
+    <div id="out" class="res"><span style="color:var(--mute)">Run an audit above to inspect security headers.</span></div>
+  </div>
+</div>
+<script>
+const REQ = [
+  "strict-transport-security",
+  "content-security-policy",
+  "x-frame-options",
+  "x-content-type-options",
+  "referrer-policy",
+  "permissions-policy"
+];
+const out = document.getElementById("out");
+
+function renderReport(target, map) {
+  const present = REQ.filter((h) => map[h]);
+  const missing = REQ.filter((h) => !map[h]);
+  const banner = map["server"] || map["x-powered-by"] || "";
+  let html = `<div>Target: <b>${target}</b> | Score: <span class="${present.length >= 5 ? "ok" : "warn"}">${present.length}/${REQ.length}</span></div>`;
+  present.forEach((h) => { html += `<div class="ok">[OK]      ${h}: ${map[h]}</div>`; });
+  missing.forEach((h) => { html += `<div class="missing">[MISSING] ${h}</div>`; });
+  if (banner) html += `<div class="warn">[WARN]    Banner disclosed: ${banner}</div>`;
+  out.innerHTML = html;
+}
+
+document.getElementById("scan-btn").addEventListener("click", async () => {
+  const u = document.getElementById("url").value.trim();
+  if (!u) return;
+  out.textContent = "Fetching headers...";
+  try {
+    const res = await fetch(u, { method: "HEAD" });
+    const map = {};
+    res.headers.forEach((v, k) => { map[k.toLowerCase()] = v; });
+    renderReport(u, map);
+  } catch (e) {
+    out.innerHTML = `<div class="warn">Browser CORS blocked direct fetch to ${u}. Run <code>curl -I ${u}</code> and paste headers below, or run <code>node projects/header-audit.js ${u}</code>.</div>`;
+  }
+});
+
+document.getElementById("parse-btn").addEventListener("click", () => {
+  const lines = document.getElementById("raw").value.split(/\r?\n/);
+  const map = {};
+  lines.forEach((l) => {
+    const idx = l.indexOf(":");
+    if (idx > 0) map[l.slice(0, idx).trim().toLowerCase()] = l.slice(idx + 1).trim();
+  });
+  renderReport("Pasted HTTP Response", map);
+});
+
+document.getElementById("sample-btn").addEventListener("click", () => {
+  document.getElementById("raw").value = "HTTP/2 200\nserver: nginx/1.24.0\nstrict-transport-security: max-age=63072000; includeSubDomains\nx-content-type-options: nosniff\nx-frame-options: DENY";
+  document.getElementById("parse-btn").click();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScopeDiff — Live DNS & Attack-Surface Snapshot Differ</title>
+<style>
+  :root{--bg:#0B1324;--panel:#16223D;--line:rgba(160,190,255,.2);--text:#E8EEF9;--mute:#93A2BF;--ok:#7CD6FF;--warn:#FFB13B;--bad:#FF6B6B}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:400 1rem/1.6 system-ui,-apple-system,sans-serif;padding:clamp(20px,4vw,48px)}
+  .wrap{width:min(920px,100%);margin:auto;display:grid;gap:1.5rem}
+  a{color:var(--ok)}
+  .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;border-bottom:1px solid var(--line);padding-bottom:1rem}
+  h1{margin:0;font-size:clamp(1.6rem,3vw,2.2rem)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:1.4rem;display:grid;gap:1rem}
+  .row{display:flex;flex-wrap:wrap;gap:.75rem}
+  input,pre{width:100%;background:#0E1930;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:.75rem 1rem;font:400 .9rem ui-monospace,Consolas,monospace;margin:0;overflow-x:auto}
+  button{background:var(--warn);color:#1A1100;border:0;border-radius:999px;padding:.75rem 1.4rem;font:600 .95rem system-ui;cursor:pointer}
+  button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .add{color:var(--ok)} .rem{color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <a href="../index.html#work">&larr; Back to Portfolio</a>
+      <h1>ScopeDiff (Live DNS Differ)</h1>
+    </div>
+    <a href="scope-diff.js" target="_blank" rel="noopener">View Node.js CLI Source (.js) &rarr;</a>
+  </div>
+
+  <div class="card">
+    <label for="dom"><strong>Authorised Domain (queries Cloudflare DoH &amp; diffs against saved baseline)</strong></label>
+    <div class="row">
+      <input id="dom" type="text" value="example.com" style="flex:1;min-width:220px">
+      <button id="check-btn" type="button">Snapshot &amp; Diff</button>
+      <button id="clear-btn" class="ghost" type="button">Reset Baseline</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>Diff Output</strong>
+    <div id="diff" style="font:400 .9rem ui-monospace,Consolas,monospace;color:var(--mute)">Click "Snapshot &amp; Diff" to capture a DNS baseline.</div>
+    <strong>Current Records</strong>
+    <pre id="recs">{}</pre>
+  </div>
+</div>
+<script>
+const TYPES = ["A", "AAAA", "MX", "NS", "TXT"];
+async function doh(domain, type) {
+  const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`, {
+    headers: { Accept: "application/dns-json" }
+  });
+  const j = await r.json();
+  return (j.Answer || []).map((a) => a.data).sort();
+}
+
+document.getElementById("check-btn").addEventListener("click", async () => {
+  const domain = document.getElementById("dom").value.trim().toLowerCase();
+  const diffEl = document.getElementById("diff"), recsEl = document.getElementById("recs");
+  if (!domain) return;
+  diffEl.textContent = `Querying DNS records for ${domain}...`;
+  try {
+    const entries = await Promise.all(TYPES.map(async (t) => [t, await doh(domain, t)]));
+    const curr = Object.fromEntries(entries);
+    recsEl.textContent = JSON.stringify(curr, null, 2);
+    const key = "scopediff:" + domain;
+    const prevRaw = localStorage.getItem(key);
+    if (!prevRaw) {
+      localStorage.setItem(key, JSON.stringify(curr));
+      diffEl.innerHTML = `<span class="add">Initial baseline saved for ${domain}. Run again later to detect changes.</span>`;
+    } else {
+      const prev = JSON.parse(prevRaw);
+      const changes = [];
+      TYPES.forEach((t) => {
+        const o = new Set(prev[t] || []), n = new Set(curr[t] || []);
+        n.forEach((v) => { if (!o.has(v)) changes.push(`<div class="add">[ADDED]   ${t}: ${v}</div>`); });
+        o.forEach((v) => { if (!n.has(v)) changes.push(`<div class="rem">[REMOVED] ${t}: ${v}</div>`); });
+      });
+      localStorage.setItem(key, JSON.stringify(curr));
+      diffEl.innerHTML = changes.length ? changes.join("") : "No DNS surface changes since last baseline.";
+    }
+  } catch (e) {
+    diffEl.textContent = "DNS query failed (offline or blocked). Use Node.js CLI: node projects/scope-diff.js " + domain;
+  }
+});
+
+document.getElementById("clear-btn").addEventListener("click", () => {
+  const domain = document.getElementById("dom").value.trim().toLowerCase();
+  localStorage.removeItem("scopediff:" + domain);
+  document.getElementById("diff").textContent = `Baseline cleared for ${domain}.`;
+});
+</script>
+</body>
+</html>

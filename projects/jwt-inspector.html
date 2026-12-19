@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JWT-Inspector — Live Offline JWT Security Analyzer</title>
+<style>
+  :root{--bg:#0B1324;--panel:#16223D;--line:rgba(160,190,255,.2);--text:#E8EEF9;--mute:#93A2BF;--ok:#7CD6FF;--warn:#FFB13B;--bad:#FF6B6B}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:400 1rem/1.6 system-ui,-apple-system,sans-serif;padding:clamp(20px,4vw,48px)}
+  .wrap{width:min(920px,100%);margin:auto;display:grid;gap:1.5rem}
+  a{color:var(--ok)}
+  .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;border-bottom:1px solid var(--line);padding-bottom:1rem}
+  h1{margin:0;font-size:clamp(1.6rem,3vw,2.2rem)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:1.4rem;display:grid;gap:1rem}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  @media(max-width:700px){.grid{grid-template-columns:1fr}}
+  textarea,pre{width:100%;background:#0E1930;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:.85rem 1rem;font:400 .88rem ui-monospace,Consolas,monospace;margin:0;overflow-x:auto}
+  textarea{min-height:95px;resize:vertical}
+  .row{display:flex;flex-wrap:wrap;gap:.75rem}
+  button{background:var(--warn);color:#1A1100;border:0;border-radius:999px;padding:.7rem 1.35rem;font:600 .95rem system-ui;cursor:pointer}
+  button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .crit{color:var(--bad)} .warn{color:var(--warn)} .ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <a href="../index.html#work">&larr; Back to Portfolio</a>
+      <h1>JWT-Inspector (Live Offline)</h1>
+    </div>
+    <a href="jwt-inspector.js" target="_blank" rel="noopener">View Node.js CLI Source (.js) &rarr;</a>
+  </div>
+
+  <div class="card">
+    <label for="tok"><strong>Paste JWT Token (100% client-side, never leaves your browser)</strong></label>
+    <textarea id="tok" placeholder="eyJhbGciOi..."></textarea>
+    <div class="row">
+      <button id="inspect-btn" type="button">Inspect JWT</button>
+      <button id="sample-weak" class="ghost" type="button">Load Weak Sample (alg:none)</button>
+      <button id="sample-ok" class="ghost" type="button">Load Hardened Sample</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><strong>Decoded Header</strong><pre id="hdr">{}</pre></div>
+    <div class="card"><strong>Decoded Payload</strong><pre id="pay">{}</pre></div>
+  </div>
+
+  <div class="card">
+    <strong>Security Findings</strong>
+    <div id="findings" style="font:400 .92rem ui-monospace,Consolas,monospace"></div>
+  </div>
+</div>
+<script>
+function b64Decode(s) {
+  const pad = "=".repeat((4 - (s.length % 4)) % 4);
+  return JSON.parse(atob((s + pad).replace(/-/g, "+").replace(/_/g, "/")));
+}
+function run() {
+  const raw = document.getElementById("tok").value.trim();
+  const hdrEl = document.getElementById("hdr"), payEl = document.getElementById("pay"), fEl = document.getElementById("findings");
+  if (!raw) { fEl.textContent = "Paste a JWT above."; return; }
+  const parts = raw.split(".");
+  if (parts.length !== 3) { fEl.innerHTML = '<div class="crit">Invalid JWT format (expected 3 dot-separated parts).</div>'; return; }
+  try {
+    const h = b64Decode(parts[0]), p = b64Decode(parts[1]);
+    hdrEl.textContent = JSON.stringify(h, null, 2);
+    payEl.textContent = JSON.stringify(p, null, 2);
+    const out = [];
+    if (!h.alg || String(h.alg).toLowerCase() === "none") out.push(['crit', "CRITICAL: Unsecured algorithm ('none') detected."]);
+    if (h.alg === "HS256" && !h.kid) out.push(['warn', "INFO: HS256 symmetric signing without key ID ('kid')."]);
+    if (!p.exp) out.push(['crit', "HIGH: Missing expiration ('exp') claim — token never expires."]);
+    else if (p.exp * 1000 < Date.now()) out.push(['warn', "INFO: Token is already expired."]);
+    if (!p.aud) out.push(['warn', "MEDIUM: Missing audience ('aud') claim."]);
+    if (!p.iss) out.push(['warn', "LOW: Missing issuer ('iss') claim."]);
+    fEl.innerHTML = out.length ? out.map(([c, m]) => `<div class="${c}">- ${m}</div>`).join("") : '<div class="ok">[OK] No common structural/claim issues found.</div>';
+  } catch (e) {
+    fEl.innerHTML = '<div class="crit">Failed to decode Base64Url JSON.</div>';
+  }
+}
+document.getElementById("inspect-btn").addEventListener("click", run);
+document.getElementById("tok").addEventListener("input", run);
+document.getElementById("sample-weak").addEventListener("click", () => {
+  document.getElementById("tok").value = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJvcGVyYXRvciIsInJvbGUiOiJhZG1pbiJ9.sig";
+  run();
+});
+document.getElementById("sample-ok").addEventListener("click", () => {
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const h = btoa(JSON.stringify({ alg: "RS256", typ: "JWT", kid: "key-2026" })).replace(/=/g, "");
+  const p = btoa(JSON.stringify({ sub: "user_42", iss: "https://auth.example.com", aud: "api.example.com", exp })).replace(/=/g, "");
+  document.getElementById("tok").value = `${h}.${p}.signature`;
+  run();
+});
+document.getElementById("sample-weak").click();
+</script>
+</body>
+</html>
