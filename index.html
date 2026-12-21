@@ -322,6 +322,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between}
 @media (max-width:420px){
   .nav .btn{padding:.5rem .7rem}
 }
+.tracks-sticky{position:sticky;top:76px;overflow:hidden}
 </style>
 </head>
 <body>
@@ -1094,16 +1095,30 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between}
     // terminal leans in from 3D space as it scrolls into view
     gsap.fromTo(".term",{rotateX:20,rotateY:-14,y:70,transformPerspective:1200},{rotateX:0,rotateY:0,y:0,ease:"none",scrollTrigger:{trigger:"#console",start:"top 88%",end:"top 35%",scrub:true}});
     (function(){
-      if(window.innerWidth<=860){return;}
-      var view=document.getElementById("tview"), row=document.getElementById("trow");
-      view.classList.add("pinned");
+      var pin=document.getElementById("tpin"), view=document.getElementById("tview"), row=document.getElementById("trow");
       var tprog=document.getElementById("tprog"), tcount=document.getElementById("tcount"), nt=document.querySelectorAll(".track").length;
-      var dist=function(){
+      var sticky=document.createElement("div"); sticky.className="tracks-sticky";
+      while(pin.firstChild){sticky.appendChild(pin.firstChild);}
+      pin.appendChild(sticky);
+      view.classList.add("pinned");
+      var dist=0, top=0;
+      function measure(){
         var padL=parseFloat(getComputedStyle(view).paddingLeft)||0;
-        return Math.max(0,row.scrollWidth+padL-view.clientWidth);
-      };
-      gsap.to(row,{x:function(){return -dist();},ease:"none",scrollTrigger:{trigger:"#tpin",start:function(){return window.innerHeight<740?"top 78px":"center center";},end:function(){return "+="+Math.max(400,dist());},pin:true,scrub:1,invalidateOnRefresh:true,anticipatePin:1,onUpdate:function(self){tprog.style.transform="scaleX("+self.progress.toFixed(3)+")";tcount.textContent=(Math.min(nt,Math.floor(self.progress*(nt-0.001))+1))+" of "+nt+" phases";}}});
-      window.addEventListener("load",function(){ScrollTrigger.refresh();});
+        dist=Math.max(0,row.scrollWidth+padL-view.clientWidth);
+        pin.style.height=(sticky.offsetHeight+dist)+"px";
+        top=pin.getBoundingClientRect().top+window.scrollY-76;
+        update();
+      }
+      function update(){
+        var p=dist>0?Math.min(1,Math.max(0,(window.scrollY-top)/dist)):0;
+        row.style.transform="translateX("+(-dist*p)+"px)";
+        tprog.style.transform="scaleX("+p.toFixed(3)+")";
+        tcount.textContent=(Math.min(nt,Math.floor(p*(nt-0.001))+1))+" of "+nt+" phases";
+      }
+      window.addEventListener("scroll",update,{passive:true});
+      window.addEventListener("resize",measure);
+      window.addEventListener("load",measure);
+      measure();
     })();
   }
 
