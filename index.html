@@ -302,6 +302,26 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between}
 .palette-item span{font:400 .8rem var(--f-mono);color:var(--mute)}
 .palette-empty{padding:1.2rem;text-align:center;color:var(--mute);font-size:.92rem}
 
+
+/* mobile fixes */
+@media (max-width:860px){
+  .wrap{width:calc(100% - 32px)}
+  .nav .wrap{gap:.5rem;height:60px}
+  .brand{font-size:.82rem;line-height:1.1;gap:.4rem;min-width:0;max-width:40vw;white-space:normal}
+  .brand svg{width:22px;height:22px}
+  .nav-actions{gap:.4rem;flex:none}
+  .nav .btn{padding:.55rem .8rem;font-size:.85rem}
+  .icon-btn{width:38px;height:38px}
+  .cmdk-btn{width:38px;height:38px;padding:0;justify-content:center}
+  .cmdk-btn span,.cmdk-btn kbd{display:none}
+  .hero{padding-top:28px}
+  .stage-shell{order:0;height:480px}
+  .tracks-view{overflow-x:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory;padding:0 16px 32px}
+  .track{flex-basis:min(430px,86vw);min-height:0;padding:1.4rem}
+}
+@media (max-width:420px){
+  .nav .btn{padding:.5rem .7rem}
+}
 </style>
 </head>
 <body>
@@ -1060,6 +1080,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between}
     // terminal leans in from 3D space as it scrolls into view
     gsap.fromTo(".term",{rotateX:20,rotateY:-14,y:70,transformPerspective:1200},{rotateX:0,rotateY:0,y:0,ease:"none",scrollTrigger:{trigger:"#console",start:"top 88%",end:"top 35%",scrub:true}});
     (function(){
+      if(window.innerWidth<=860){return;}
       var view=document.getElementById("tview"), row=document.getElementById("trow");
       view.classList.add("pinned");
       var tprog=document.getElementById("tprog"), tcount=document.getElementById("tcount"), nt=document.querySelectorAll(".track").length;
