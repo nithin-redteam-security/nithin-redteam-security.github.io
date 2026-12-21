@@ -327,9 +327,6 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between}
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
         <span>Quick nav</span><kbd>Ctrl+K</kbd>
       </button>
-      <button class="icon-btn" id="sfx-toggle" type="button" aria-label="Toggle sound effects" aria-pressed="false" title="Sound FX">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7"/></svg>
-      </button>
       <button class="icon-btn" id="theme" type="button" aria-label="Switch colour theme">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
       </button>
@@ -603,7 +600,6 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between}
 
   /* sound fx (Web Audio API, zero external assets) */
   var sfxOn = false;
-  try { sfxOn = localStorage.getItem("sfx") === "on"; } catch(e) {}
   var sfxBtn = document.getElementById("sfx-toggle");
   function syncSfxBtn(){ if(sfxBtn){ sfxBtn.setAttribute("aria-pressed", sfxOn ? "true" : "false"); } }
   syncSfxBtn();
@@ -1225,7 +1221,6 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between}
     {label:"Action: Start Mini CTF Lab",hint:"console",act:function(){location.hash="#console";run("ctf");}},
     {label:"Action: Run simulated op-recon",hint:"console",act:function(){location.hash="#console";run("scan");}},
     {label:"Action: Switch colour theme",hint:"theme",act:function(){document.getElementById("theme").click();}},
-    {label:"Action: Toggle sound effects",hint:"audio",act:function(){if(sfxBtn){sfxBtn.click();}}}
   ];
   var palIdx=0, palFiltered=palItems.slice();
   function renderPal(){
