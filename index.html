@@ -1103,8 +1103,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between}
       view.classList.add("pinned");
       var dist=0, top=0;
       function measure(){
-        var padL=parseFloat(getComputedStyle(view).paddingLeft)||0;
-        dist=Math.max(0,row.scrollWidth+padL-view.clientWidth);
+        var last=row.children[row.children.length-1];
+        dist=Math.max(0,last.offsetLeft+last.offsetWidth-view.clientWidth+16);
         pin.style.height=(sticky.offsetHeight+dist)+"px";
         top=pin.getBoundingClientRect().top+window.scrollY-76;
         update();
