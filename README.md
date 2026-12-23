@@ -25,6 +25,9 @@ Interactive single-file portfolio (`index.html`) paired with runnable Node.js & 
    - Live: https://citenote-ai.onrender.com
    - Source: https://github.com/nithin-redteam-security/citenote-ai
 
+7. **VideoMind AI** — local-first multilingual video understanding (Next.js, FastAPI, Ollama, faster-whisper; zero paid AI APIs)
+   - Source & local run guide: https://github.com/nithin-redteam-security/videomind-ai
+
 ## Local Preview
 
 ```bash
